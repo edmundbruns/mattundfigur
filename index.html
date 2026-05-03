@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schachaufgaben Trainer</title>
+  <style>
+    :root {
+      --light: #d0d0d0;
+      --dark: #b58863;
+      --selected-square: #ffd84d;
+      --selected-piece: #2f80ed;
+      --correct: #7ee36d;
+      --wrong: #ff6b6b;
+      --board-border: #333;
+      --bg: #f3f3f3;
+      --text: #111;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: min(100%, 900px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .main-layout {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      width: 220px;
+      gap: 6px;
+    }
+
+    @media (max-width: 700px) {
+      .main-layout {
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .side-panel {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .main-layout {
+        flex-direction: column;
+        align-items: center;
+      }
+    }
+
+    h1 {
+      font-size: clamp(22px, 5vw, 34px);
+      margin: 8px 0 0;
+    }
+
+    .task-info {
+      width: 100%;
+      background: white;
+      border-radius: 8px;
+      padding: 4px 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.05);
+      text-align: center;
+      margin-top: 4px;
+      margin-bottom: 2px;
+    }
+
+    .task-info strong {
+      font-size: clamp(13px, 3vw, 16px);
+      display: block;
+    }
+
+    .task-info p {
+      margin: 2px 0 0;
+      font-size: clamp(11px, 2.8vw, 14px);
+      line-height: 1.15;
+      white-space: normal;       /* wieder mehrzeilig */
+      overflow: visible;
+      text-overflow: unset;
+      word-break: break-word;
+    }
+
+    .task-info strong {
+      font-size: clamp(14px, 3.2vw, 18px);
+    }
+
+    .task-info p {
+      margin: 2px 0 0;
+      font-size: clamp(12px, 3vw, 15px);
+      line-height: 1.2;
+    }
+
+    .task-info strong {
+      font-size: clamp(18px, 4vw, 24px);
+    }
+
+    .task-info p {
+      margin: 6px 0 0;
+      font-size: clamp(15px, 3.5vw, 18px);
+      line-height: 1.35;
+    }
+
+    .board-wrap {
+      width: min(96vw, 640px);
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      grid-template-rows: 1fr 28px;
+      gap: 0;
+      user-select: none;
+    }
+
+    .rank-labels {
+      grid-column: 1;
+      grid-row: 1;
+      display: grid;
+      grid-template-rows: repeat(8, 1fr);
+      align-items: center;
+      justify-items: center;
+      font-weight: 800;
+      font-size: clamp(14px, 3.5vw, 24px);
+    }
+
+    .file-labels {
+      grid-column: 2;
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      align-items: center;
+      justify-items: center;
+      font-weight: 800;
+      font-size: clamp(14px, 3.5vw, 24px);
+    }
+
+    #board {
+      grid-column: 2;
+      grid-row: 1;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border: 3px solid var(--board-border);
+      box-shadow: 0 8px 24px rgba(0,0,0,.18);
+      touch-action: manipulation;
+    }
+
+    .square {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: none;
+      padding: 0;
+      font-family: "DejaVu Sans", "Segoe UI Symbol", "Arial Unicode MS", sans-serif;
+    }
+
+    .light { background: var(--light); }
+    .dark { background: var(--dark); }
+
+    .piece {
+      position: relative;
+      z-index: 2;
+      font-size: clamp(30px, 9vw, 64px);
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .white-piece {
+      color: #ffffff; /* komplett weiß */
+      -webkit-text-stroke: 0px transparent;
+      text-shadow: none;
+    }
+
+    .black-piece {
+      color: #000000; /* komplett schwarz */
+      -webkit-text-stroke: 0px transparent;
+      text-shadow: none;
+    }
+
+    .selected-square::before {
+      content: "";
+      position: absolute;
+      inset: 7%;
+      background: var(--selected-square);
+      opacity: .85;
+      border-radius: 10px;
+      z-index: 1;
+    }
+
+    .selected-piece::after {
+      content: "";
+      position: absolute;
+      width: 72%;
+      height: 72%;
+      border: clamp(3px, .8vw, 6px) solid var(--selected-piece);
+      border-radius: 50%;
+      z-index: 3;
+      box-shadow: 0 0 0 3px rgba(255,255,255,.7);
+      pointer-events: none;
+    }
+
+    .correct::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle, rgba(126,227,109,.95) 0%, rgba(126,227,109,.7) 45%, rgba(126,227,109,.25) 70%, transparent 100%);
+      z-index: 1;
+    }
+
+    .wrong::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 107, 107, .78);
+      z-index: 1;
+    }
+
+    .controls {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    button.control {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: white;
+      min-width: 100px;
+    }
+
+    #resetBtn { background: #6c757d; } /* grau */
+    #checkBtn { background: #007bff; } /* blau */
+    #nextBtn { background: #28a745; } /* grün */
+
+    button.secondary { background: #666; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    #feedback {
+      min-height: 20px;
+      font-size: clamp(13px, 3vw, 16px);
+      font-weight: 700;
+      text-align: center;
+      margin-top: 2px;
+      margin-bottom: 2px;
+    }
+
+    .legend {
+      font-size: 14px;
+      opacity: .8;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    @media (max-width: 420px) {
+      body { padding: 8px; }
+      .board-wrap {
+        width: 100%;
+        grid-template-columns: 22px 1fr;
+        grid-template-rows: 1fr 22px;
+      }
+      #board { border-width: 2px; }
+      button.control { flex: 1; padding: 12px 14px; min-width: 120px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="main-layout">
+      <div class="board-wrap" aria-label="Schachbrett">
+      <div class="rank-labels" id="rankLabels"></div>
+      <div id="board"></div>
+      <div class="file-labels" id="fileLabels"></div>
+    </div>
+
+      <div class="side-panel">
+      <section class="task-info">
+      <strong id="taskTitle"></strong>
+      <p id="taskText"></p>
+    </section>
+
+    <div id="feedback"></div>
+
+    <div class="controls">
+      <button class="control secondary" id="resetBtn">Zurücksetzen</button>
+      <button class="control" id="checkBtn">Prüfen</button>
+      <button class="control" id="nextBtn">Weiter</button>
+    </div>
+
+    <div class="legend">
+      Gelb = angeklicktes leeres Feld. Blauer Kreis = angeklickte Figur. Grün = Lösung.
+    </div>
+      </div>
+  </main>
+
+  <script>
+    const pieces = {
+      wK: "♔", wQ: "♕", wR: "♖", wB: "♗", wN: "♘", wP: "♙",
+      bK: "♚", bQ: "♛", bR: "♜", bB: "♝", bN: "♞", bP: "♟"
+    };
+
+    const tasks = [
+  {
+    sideToMove: "Weiß am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      c8: "bR", h8: "wR",
+      a7: "bR", c7: "bP", e7: "bK", g7: "bP",
+      b6: "bP", c6: "wP", d6: "bP", f6: "bQ", g6: "bP",
+      a5: "bP", d5: "wP", g5: "bB",
+      g4: "wQ",
+      d3: "wB",
+      a2: "wP", b2: "wP", c2: "wP", f2: "wP", g2: "wP",
+      b1: "wK", h1: "wR"
+    },
+    solution: ["d7", "c8"]
+  },
+  {
+    sideToMove: "Schwarz am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      c8: "bQ", h8: "bK",
+      e7: "bB", g7: "bP",
+      b6: "bR", h6: "wP",
+      e5: "bP", f5: "wP",
+      d4: "bP", e4: "wP", h4: "wP",
+      c3: "wP", e3: "wN",
+      b2: "bN", c2: "wK", d2: "wN",
+      b1: "wR", c1: "wR", d1: "wQ"
+    },
+    solution: ["d3", "e3"]
+  },
+  {
+    sideToMove: "Weiß am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      f8: "bR", g8: "bK",
+      b7: "bP", f7: "bP", g7: "bP",
+      c6: "bN",
+      g5: "wN",
+      h3: "wP",
+      g2: "wP",
+      b1: "wQ", g1: "wK"
+    },
+    solution: ["h7", "b7"]
+  },
+  {
+    sideToMove: "Schwarz am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      h8: "bK",
+      g7: "bP", h7: "bP",
+      d6: "bB",
+      h4: "bQ",
+      a4: "wB",
+      f2: "wP", g2: "wP",
+      f1: "wQ", g1: "wK"
+    },
+    solution: ["h2", "a4"]
+  },
+  {
+    sideToMove: "Schwarz am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      a7: "bP", d7: "wR",
+      g6: "bK", h6: "bP",
+      a5: "bQ", d5: "bP", g5: "bP",
+      d4: "bB",
+      g3: "wB",
+      a2: "wP", c2: "wP", f2: "wP", g2: "wP", h2: "wP",
+      h1: "wK"
+    },
+    solution: ["e1", "a2"]
+  },
+  {
+    sideToMove: "Weiß am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      e8: "bK", g8: "bN",
+      a7: "bP", e7: "bR",
+      h6: "bP",
+      d5: "wQ", f5: "bP", g5: "bP",
+      c4: "wB",
+      b2: "bQ", f2: "wP", g2: "wP", h2: "wP",
+      f1: "wR", g1: "wK",
+      b7: "wN"
+    },
+    solution: ["d8", "g8"]
+  },
+  {
+    sideToMove: "Weiß am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      f8: "bR", h8: "bK",
+      a7: "bP", b7: "bP", d7: "bB", f7: "bP", h7: "bP",
+      b6: "bB",
+      d5: "wP", e5: "bQ",
+      b3: "wP", d3: "wB", e3: "wB", h3: "wP",
+      a2: "wP", g2: "wP",
+      b1: "bN", f1: "wR", h1: "wK"
+    },
+    solution: ["f8", "b1"]
+  },
+  {
+    sideToMove: "Schwarz am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      a8: "bR", f8: "bR", g8: "bK",
+      a7: "bP", b7: "bP", c7: "bP", e7: "bP", f7: "bP", g7: "bB", h7: "bP",
+      d7: "wN",
+      d6: "bP", f6: "wP", g6: "bP",
+      c4: "wP", e4: "wP",
+      b3: "wP", g3: "wP", h3: "bQ",
+      a2: "wP", e2: "wN", f2: "wP", g2: "bB",
+      a1: "wR", c1: "wB", d1: "wQ", f1: "wR", g1: "wK"
+    },
+    solution: ["h1", "d7"]
+  },
+  {
+    sideToMove: "Schwarz am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      c8: "wK",
+      b6: "bQ",
+      d5: "bQ",
+      e5: "bK",
+      c4: "bN",
+      g2: "wR"
+    },
+    solution: ["d8", "g2"]
+  },
+  {
+    sideToMove: "Schwarz am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      a7: "bP", b7: "bP", g7: "bP", h7: "bK",
+      d6: "wR", h6: "bP",
+      c4: "bR", f4: "bQ",
+      c3: "wB", h3: "wK",
+      a2: "wP", b2: "wP", g2: "wR", h2: "wP"
+    },
+    solution: ["h4", "d6"]
+  },
+  {
+    sideToMove: "Weiß am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      a8: "bR", f8: "bR", g8: "bK",
+      a7: "bP", b7: "bP", c7: "bQ", f7: "bP", h7: "bP",
+      f6: "wB", g6: "bP", h6: "wQ",
+      d5: "bP", e5: "wP", f5: "bP",
+      d4: "wP", f4: "bN",
+      c3: "wP",
+      a2: "wP", f2: "wP", g2: "wP", h2: "wP",
+      c1: "wR", f1: "wR", g1: "wK"
+    },
+    solution: ["g7", "f4"]
+  },
+  {
+    sideToMove: "Weiß am Zug",
+    question: "Klicke auf das Mattfeld und auf die ungedeckte Figur, die die mattgebende Schachfigur schlagen könnte.",
+    position: {
+      a8: "bR", e8: "wR",
+      f7: "bK", h7: "bP",
+      c6: "bP", f6: "bP", h6: "wB",
+      b5: "bP", d5: "bN", f5: "bP",
+      d4: "wP", e4: "wQ",
+      c3: "wP", h3: "wP",
+      g2: "wP",
+      b1: "bQ", g1: "wK"
+    },
+    solution: ["e6", "b1"]
+  }
+];
+
+    const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const ranks = [8, 7, 6, 5, 4, 3, 2, 1];
+
+    let taskIndex = 0;
+
+    // Aufgaben zufällig mischen
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+    }
+
+    shuffle(tasks);
+    let selected = [];
+    let checked = false;
+
+    const board = document.getElementById("board");
+    const taskTitle = document.getElementById("taskTitle");
+    const taskText = document.getElementById("taskText");
+    const feedback = document.getElementById("feedback");
+    const checkBtn = document.getElementById("checkBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    document.getElementById("rankLabels").innerHTML = ranks.map(r => `<div>${r}</div>`).join("");
+    document.getElementById("fileLabels").innerHTML = files.map(f => `<div>${f.toUpperCase()}</div>`).join("");
+
+    function renderTask() {
+      const task = tasks[taskIndex];
+      selected = [];
+      checked = false;
+      board.innerHTML = "";
+      feedback.textContent = "";
+      taskTitle.textContent = `${task.sideToMove}`;
+      taskText.textContent = task.question;
+      nextBtn.disabled = taskIndex === tasks.length - 1;
+
+      for (const rank of ranks) {
+        for (let fileIndex = 0; fileIndex < files.length; fileIndex++) {
+          const squareName = files[fileIndex] + rank;
+          const square = document.createElement("button");
+          square.type = "button";
+          square.className = `square ${(rank + fileIndex) % 2 === 0 ? "light" : "dark"}`;
+          square.dataset.square = squareName;
+
+          const pieceCode = task.position[squareName];
+          if (pieceCode) {
+            const piece = document.createElement("span");
+            piece.className = `piece ${pieceCode[0] === "w" ? "white-piece" : "black-piece"}`;
+            piece.textContent = pieces[pieceCode];
+            square.appendChild(piece);
+          }
+
+          square.addEventListener("click", () => selectSquare(square));
+          board.appendChild(square);
+        }
+      }
+    }
+
+    function selectSquare(square) {
+      if (checked) return;
+
+      const sq = square.dataset.square;
+      const task = tasks[taskIndex];
+      const hasPiece = Boolean(task.position[sq]);
+
+      if (selected.includes(sq)) {
+        selected = selected.filter(item => item !== sq);
+        square.classList.remove("selected-square", "selected-piece");
+        return;
+      }
+
+      if (selected.length >= 2) {
+        feedback.textContent = "Du hast schon zwei Felder gewählt. Prüfen oder zurücksetzen.";
+        return;
+      }
+
+      selected.push(sq);
+      square.classList.add(hasPiece ? "selected-piece" : "selected-square");
+      feedback.textContent = selected.length === 2 ? "Jetzt prüfen." : "Wähle noch ein zweites Feld.";
+    }
+
+    function checkAnswer() {
+      const task = tasks[taskIndex];
+
+      if (selected.length !== 2) {
+        feedback.textContent = "Bitte genau zwei Felder anklicken.";
+        return;
+      }
+
+      checked = true;
+      const normalizedSelected = [...selected].sort().join(",");
+      const normalizedSolution = [...task.solution].sort().join(",");
+      const isCorrect = normalizedSelected === normalizedSolution;
+
+      document.querySelectorAll(".square").forEach(square => {
+        const sq = square.dataset.square;
+        square.classList.remove("selected-square", "selected-piece");
+        if (selected.includes(sq) && !task.solution.includes(sq)) square.classList.add("wrong");
+        if (task.solution.includes(sq)) square.classList.add("correct");
+      });
+
+      feedback.textContent = isCorrect ? "✅ Richtig!" : "❌ Falsch. Die grünen Felder sind die Lösung.";
+    }
+
+    function resetSelection() {
+      checked = false;
+      selected = [];
+      feedback.textContent = "";
+      document.querySelectorAll(".square").forEach(square => {
+        square.classList.remove("selected-square", "selected-piece", "correct", "wrong");
+      });
+    }
+
+    function nextTask() {
+      if (taskIndex < tasks.length - 1) {
+        taskIndex++;
+        renderTask();
+      }
+    }
+
+    checkBtn.addEventListener("click", checkAnswer);
+    resetBtn.addEventListener("click", resetSelection);
+    nextBtn.addEventListener("click", nextTask);
+
+    renderTask();
+  </script>
+</body>
+</html>
